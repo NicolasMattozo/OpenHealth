@@ -6,5 +6,7 @@ import jakarta.validation.constraints.Size;
 /** "identificador" e o e-mail do usuario ou, no caso do paciente, o CPF. */
 public record LoginRequest(
         @NotBlank String identificador,
-        @NotBlank @Size(max = 72) String senha) {
+        @NotBlank @Size(max = 72) String senha,
+        String captchaId,
+        String captchaResposta) {
 }

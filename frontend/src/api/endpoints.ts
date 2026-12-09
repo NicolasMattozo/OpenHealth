@@ -31,8 +31,11 @@ const cpfUrl = (cpf: string) => encodeURIComponent(cpf.replace(/\D/g, ''))
 
 // ------------------------------------------------------------------ autenticacao
 export const autenticacao = {
-  entrar: (identificador: string, senha: string) =>
-    http.post<LoginResponse>('/api/auth/login', { identificador, senha }),
+  entrar: (identificador: string, senha: string, captchaId?: string, captchaResposta?: string) =>
+    http.post<LoginResponse>('/api/auth/login', { identificador, senha, captchaId, captchaResposta }),
+  gerarCaptcha: () => http.get<{ captchaId: string; imagemBase64: string }>('/api/auth/captcha'),
+  statusCaptcha: (identificador: string) =>
+    http.get<{ exigeCaptcha: boolean }>(`/api/auth/status-captcha${consulta({ identificador })}`),
   eu: () => http.get<UsuarioLogado>('/api/auth/me'),
   trocarSenha: (senhaAtual: string, novaSenha: string) =>
     http.post<LoginResponse>('/api/auth/trocar-senha', { senhaAtual, novaSenha }),

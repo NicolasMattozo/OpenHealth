@@ -1,17 +1,21 @@
 package com.example.sistema_prontuarios.web;
 
+import com.example.sistema_prontuarios.security.CaptchaService;
 import com.example.sistema_prontuarios.service.AuthService;
+import com.example.sistema_prontuarios.web.dto.CaptchaDto;
 import com.example.sistema_prontuarios.web.dto.LoginRequest;
 import com.example.sistema_prontuarios.web.dto.LoginResponse;
 import com.example.sistema_prontuarios.web.dto.TrocarSenhaRequest;
 import com.example.sistema_prontuarios.web.dto.UsuarioLogadoDto;
 import jakarta.validation.Valid;
+import java.util.Map;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import com.example.sistema_prontuarios.audit.Auditar;
 
@@ -20,15 +24,30 @@ import com.example.sistema_prontuarios.audit.Auditar;
 public class AuthController {
 
     private final AuthService authService;
+    private final CaptchaService captchaService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, CaptchaService captchaService) {
         this.authService = authService;
+        this.captchaService = captchaService;
     }
 
     @Auditar(acao = "LOGIN", recurso = "USUARIO")
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest requisicao) {
-        return authService.login(requisicao.identificador(), requisicao.senha());
+        return authService.login(requisicao.identificador(), requisicao.senha(),
+                requisicao.captchaId(), requisicao.captchaResposta());
+    }
+
+    /** Endpoint público para obter um novo desafio de CAPTCHA. */
+    @GetMapping("/captcha")
+    public CaptchaDto gerarCaptcha() {
+        return captchaService.gerar();
+    }
+
+    /** Verifica se determinado identificador já atingiu o limite de tentativas e exige CAPTCHA. */
+    @GetMapping("/status-captcha")
+    public Map<String, Boolean> statusCaptcha(@RequestParam String identificador) {
+        return Map.of("exigeCaptcha", authService.verificarSeExigeCaptcha(identificador));
     }
 
     /** Dados atualizados do usuario dono do token. */

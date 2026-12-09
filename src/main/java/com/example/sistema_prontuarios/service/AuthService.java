@@ -8,6 +8,7 @@ import com.example.sistema_prontuarios.repository.PacienteRepository;
 import com.example.sistema_prontuarios.repository.UsuarioInstituicaoRepository;
 import com.example.sistema_prontuarios.repository.UsuarioPapelRepository;
 import com.example.sistema_prontuarios.repository.UsuarioRepository;
+import com.example.sistema_prontuarios.security.CaptchaService;
 import com.example.sistema_prontuarios.security.JwtService;
 import com.example.sistema_prontuarios.security.TentativasLoginService;
 import com.example.sistema_prontuarios.web.dto.LoginResponse;
@@ -32,6 +33,7 @@ public class AuthService {
     private final PasswordEncoder encoder;
     private final JwtService jwtService;
     private final TentativasLoginService tentativasService;
+    private final CaptchaService captchaService;
 
     /** Hash usado quando o usuario nao existe, para o login levar o mesmo tempo nos dois casos. */
     private final String hashFalso;
@@ -42,7 +44,8 @@ public class AuthService {
                        UsuarioPapelRepository papeis,
                        PasswordEncoder encoder,
                        JwtService jwtService,
-                       TentativasLoginService tentativasService) {
+                       TentativasLoginService tentativasService,
+                       CaptchaService captchaService) {
         this.usuarios = usuarios;
         this.pacientes = pacientes;
         this.vinculos = vinculos;
@@ -50,15 +53,23 @@ public class AuthService {
         this.encoder = encoder;
         this.jwtService = jwtService;
         this.tentativasService = tentativasService;
+        this.captchaService = captchaService;
         this.hashFalso = encoder.encode("senha-falsa-para-igualar-o-tempo");
     }
 
     @Transactional(readOnly = true)
-    public LoginResponse login(String identificador, String senha) {
-        if (tentativasService.estaBloqueado(identificador)) {
-            long minutos = tentativasService.minutosRestantes(identificador);
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                    "Muitas tentativas incorretas. Tente novamente em " + minutos + " minuto(s).");
+    public LoginResponse login(String identificador, String senha, String captchaId, String captchaResposta) {
+        boolean exigeCaptcha = tentativasService.exigeCaptcha(identificador);
+
+        if (exigeCaptcha) {
+            if (captchaId == null || captchaId.isBlank() || captchaResposta == null || captchaResposta.isBlank()) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Muitas tentativas incorretas. Resolva o desafio de segurança (CAPTCHA).");
+            }
+            if (!captchaService.validarEConsumir(captchaId, captchaResposta)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Código de verificação (CAPTCHA) incorreto ou expirado. Tente novamente.");
+            }
         }
 
         Usuario usuario = localizar(identificador.trim());
@@ -71,9 +82,9 @@ public class AuthService {
             if (usuario != null) {
                 AuditoriaContexto.adicionar("idUsuarioAlvo", usuario.getId());
             }
-            if (tentativasService.estaBloqueado(identificador)) {
-                throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
-                        "Número máximo de 5 tentativas excedido. Bloqueado por 15 minutos.");
+            if (tentativasService.exigeCaptcha(identificador)) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                        "Credenciais inválidas. Limite de 5 tentativas atingido. Resolva o CAPTCHA para continuar.");
             }
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Credenciais inválidas.");
         }
@@ -83,15 +94,15 @@ public class AuthService {
         return respostaDeLogin(montar(usuario));
     }
 
+    public boolean verificarSeExigeCaptcha(String identificador) {
+        return tentativasService.exigeCaptcha(identificador);
+    }
+
     @Transactional(readOnly = true)
     public UsuarioLogadoDto usuarioLogado(Long idUsuario) {
         return montar(usuarioAtivo(idUsuario));
     }
 
-    /**
-     * Troca a senha e devolve um token novo. Enquanto o usuario estiver com a senha temporaria,
-     * o token antigo nao carrega papeis; este novo ja carrega.
-     */
     @Transactional
     public LoginResponse trocarSenha(Long idUsuario, String senhaAtual, String novaSenha) {
         Usuario usuario = usuarioAtivo(idUsuario);
@@ -118,7 +129,6 @@ public class AuthService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Usuário inativo ou inexistente."));
     }
 
-    /** E-mail para qualquer usuario; CPF (11 digitos) para paciente. */
     private Usuario localizar(String identificador) {
         if (identificador.contains("@")) {
             return usuarios.buscarPorEmail(identificador).orElse(null);

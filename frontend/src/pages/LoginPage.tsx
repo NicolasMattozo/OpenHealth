@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useState, useCallback, type FormEvent } from 'react'
 import { Navigate } from 'react-router-dom'
 import { CHAVE_AVISO, useAuth } from '../auth/AuthContext'
+import { autenticacao } from '../api/endpoints'
 import { Botao } from '../components/Botao'
 import { CampoTexto } from '../components/Campos'
 import { Icone } from '../components/Icone'
@@ -10,6 +11,10 @@ export function LoginPage() {
   const { usuario, entrar } = useAuth()
   const [identificador, setIdentificador] = useState('')
   const [senha, setSenha] = useState('')
+  const [exigeCaptcha, setExigeCaptcha] = useState(false)
+  const [captchaId, setCaptchaId] = useState('')
+  const [captchaImagem, setCaptchaImagem] = useState('')
+  const [captchaResposta, setCaptchaResposta] = useState('')
   const { enviando, erro, enviar } = useEnvio()
   const [aviso] = useState(() => {
     const texto = sessionStorage.getItem(CHAVE_AVISO)
@@ -17,12 +22,36 @@ export function LoginPage() {
     return texto
   })
 
-  if (usuario) return <Navigate to={usuario.deveTrocarSenha ? '/trocar-senha' : '/'} replace />
+  const carregarNovoCaptcha = useCallback(async () => {
+    try {
+      const res = await autenticacao.gerarCaptcha()
+      setCaptchaId(res.captchaId)
+      setCaptchaImagem(res.imagemBase64)
+      setCaptchaResposta('')
+    } catch {
+      // Ignora falha de rede temporaria
+    }
+  }, [])
 
   const submeter = async (e: FormEvent) => {
     e.preventDefault()
-    await enviar(() => entrar(identificador, senha))
+    await enviar(async () => {
+      try {
+        return await entrar(identificador, senha, captchaId || undefined, captchaResposta || undefined)
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err)
+        if (msg.toLowerCase().includes('captcha') || msg.toLowerCase().includes('tentativas')) {
+          setExigeCaptcha(true)
+          carregarNovoCaptcha()
+        } else if (exigeCaptcha) {
+          carregarNovoCaptcha()
+        }
+        throw err
+      }
+    })
   }
+
+  if (usuario) return <Navigate to={usuario.deveTrocarSenha ? '/trocar-senha' : '/'} replace />
 
   return (
     <div className="pagina-entrada">
@@ -62,7 +91,14 @@ export function LoginPage() {
         <CampoTexto
           rotulo="E-mail ou CPF"
           value={identificador}
-          onChange={(e) => setIdentificador(e.target.value)}
+          onChange={(e) => {
+            setIdentificador(e.target.value)
+            if (exigeCaptcha) {
+              setExigeCaptcha(false)
+              setCaptchaId('')
+              setCaptchaResposta('')
+            }
+          }}
           autoComplete="username"
           autoFocus
           required
@@ -75,7 +111,44 @@ export function LoginPage() {
           autoComplete="current-password"
           required
         />
-        <Botao type="submit" carregando={enviando} className="btn-bloco">
+
+        {exigeCaptcha && (
+          <div style={{ marginTop: '1rem', padding: '0.85rem', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.5rem', color: '#334155' }}>
+              Verificação de segurança (CAPTCHA)
+            </label>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.5rem' }}>
+              {captchaImagem ? (
+                <img
+                  src={captchaImagem}
+                  alt="Código CAPTCHA"
+                  style={{ borderRadius: '6px', border: '1px solid #cbd5e1', height: '45px' }}
+                />
+              ) : (
+                <span style={{ fontSize: '0.8rem', color: '#64748b' }}>Carregando desafio...</span>
+              )}
+              <Botao
+                type="button"
+                variante="fantasma"
+                pequeno
+                onClick={carregarNovoCaptcha}
+                icone="atividade"
+                title="Gerar outro código"
+              >
+                Novo código
+              </Botao>
+            </div>
+            <CampoTexto
+              rotulo="Digite os caracteres acima"
+              value={captchaResposta}
+              onChange={(e) => setCaptchaResposta(e.target.value)}
+              required={exigeCaptcha}
+              autoComplete="off"
+            />
+          </div>
+        )}
+
+        <Botao type="submit" carregando={enviando} className="btn-bloco" style={{ marginTop: '1rem' }}>
           Entrar
         </Botao>
       </form>

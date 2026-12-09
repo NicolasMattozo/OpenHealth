@@ -20,7 +20,7 @@ interface Autenticacao {
   instituicaoAtiva: string | null
   nomeInstituicaoAtiva: string | null
   caps: Capacidades
-  entrar: (identificador: string, senha: string) => Promise<UsuarioLogado>
+  entrar: (identificador: string, senha: string, captchaId?: string, captchaResposta?: string) => Promise<UsuarioLogado>
   trocarSenha: (senhaAtual: string, novaSenha: string) => Promise<UsuarioLogado>
   sair: () => void
   selecionarInstituicao: (cnpj: string) => void
@@ -114,7 +114,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       instituicaoAtiva,
       nomeInstituicaoAtiva: usuario?.instituicoes.find((v) => v.cnpj === instituicaoAtiva)?.nomeInstituicao ?? null,
       caps: capacidades(usuario, instituicaoAtiva),
-      entrar: async (identificador, senha) => guardar(await autenticacao.entrar(identificador.trim(), senha)),
+      entrar: async (identificador, senha, captchaId, captchaResposta) =>
+  guardar(await autenticacao.entrar(identificador.trim(), senha, captchaId, captchaResposta)),
       trocarSenha: async (senhaAtual, novaSenha) => guardar(await autenticacao.trocarSenha(senhaAtual, novaSenha)),
       sair,
       selecionarInstituicao,
