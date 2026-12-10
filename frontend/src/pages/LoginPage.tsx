@@ -1,5 +1,5 @@
 import { useState, useCallback, type FormEvent } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { CHAVE_AVISO, useAuth } from '../auth/AuthContext'
 import { autenticacao } from '../api/endpoints'
 import { Botao } from '../components/Botao'
@@ -151,6 +151,9 @@ export function LoginPage() {
         <Botao type="submit" carregando={enviando} className="btn-bloco" style={{ marginTop: '1rem' }}>
           Entrar
         </Botao>
+             <Link to="/recuperar-senha" className="link-voltar">
+       Esqueceu sua senha?
+     </Link>
       </form>
     </div>
   )

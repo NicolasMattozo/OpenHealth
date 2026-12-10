@@ -1,5 +1,6 @@
 package com.example.sistema_prontuarios.service;
 
+import com.example.sistema_prontuarios.audit.AuditoriaContexto;
 import com.example.sistema_prontuarios.domain.Paciente;
 import com.example.sistema_prontuarios.domain.Usuario;
 import com.example.sistema_prontuarios.domain.UsuarioInstituicao;
@@ -10,21 +11,25 @@ import com.example.sistema_prontuarios.repository.UsuarioPapelRepository;
 import com.example.sistema_prontuarios.repository.UsuarioRepository;
 import com.example.sistema_prontuarios.security.CaptchaService;
 import com.example.sistema_prontuarios.security.JwtService;
+import com.example.sistema_prontuarios.security.RecuperacaoSenhaService;
 import com.example.sistema_prontuarios.security.TentativasLoginService;
 import com.example.sistema_prontuarios.web.dto.LoginResponse;
 import com.example.sistema_prontuarios.web.dto.UsuarioLogadoDto;
 import com.example.sistema_prontuarios.web.dto.VinculoDto;
 import java.util.ArrayList;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import com.example.sistema_prontuarios.audit.AuditoriaContexto;
 
 @Service
 public class AuthService {
+
+    private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UsuarioRepository usuarios;
     private final PacienteRepository pacientes;
@@ -34,6 +39,7 @@ public class AuthService {
     private final JwtService jwtService;
     private final TentativasLoginService tentativasService;
     private final CaptchaService captchaService;
+    private final RecuperacaoSenhaService recuperacaoService;
 
     /** Hash usado quando o usuario nao existe, para o login levar o mesmo tempo nos dois casos. */
     private final String hashFalso;
@@ -45,7 +51,8 @@ public class AuthService {
                        PasswordEncoder encoder,
                        JwtService jwtService,
                        TentativasLoginService tentativasService,
-                       CaptchaService captchaService) {
+                       CaptchaService captchaService,
+                       RecuperacaoSenhaService recuperacaoService) {
         this.usuarios = usuarios;
         this.pacientes = pacientes;
         this.vinculos = vinculos;
@@ -54,6 +61,7 @@ public class AuthService {
         this.jwtService = jwtService;
         this.tentativasService = tentativasService;
         this.captchaService = captchaService;
+        this.recuperacaoService = recuperacaoService;
         this.hashFalso = encoder.encode("senha-falsa-para-igualar-o-tempo");
     }
 
@@ -96,6 +104,52 @@ public class AuthService {
 
     public boolean verificarSeExigeCaptcha(String identificador) {
         return tentativasService.exigeCaptcha(identificador);
+    }
+
+    /**
+     * Inicia a recuperacao de senha para e-mail ou CPF.
+     * Nao revela se o usuario existe; em ambiente local, registra o codigo no log do servidor.
+     */
+    @Transactional(readOnly = true)
+    public void solicitarRecuperacaoSenha(String identificador) {
+        Usuario usuario = localizar(identificador.trim());
+        if (usuario == null || !usuario.isAtivo()) {
+            return;
+        }
+        AuditoriaContexto.adicionar("idUsuarioAlvo", usuario.getId());
+        recuperacaoService.gerarCodigo(usuario.getId()).ifPresent(codigo -> {
+            log.info("==============================================================");
+            log.info("[E-MAIL SIMULADO - RECUPERACAO DE SENHA]");
+            log.info("Para: {} ({})", usuario.getEmail(), usuario.getNome());
+            log.info("Codigo de verificacao: {} (valido por 10 minutos)", codigo);
+            log.info("==============================================================");
+        });
+    }
+
+    /** Valida o codigo temporario de 6 digitos e grava a nova senha do usuario. */
+    @Transactional
+    public void redefinirSenha(String identificador, String codigo, String novaSenha) {
+        Usuario usuario = localizar(identificador.trim());
+        if (usuario == null || !usuario.isAtivo()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Código de verificação inválido, expirado ou excedeu o limite de tentativas.");
+        }
+        AuditoriaContexto.adicionar("idUsuarioAlvo", usuario.getId());
+
+        if (!recuperacaoService.validarEConsumir(usuario.getId(), codigo)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Código de verificação inválido, expirado ou excedeu o limite de tentativas.");
+        }
+
+        usuario.setSenhaHash(encoder.encode(novaSenha));
+        usuario.setDeveTrocarSenha(false);
+
+        // Limpa possiveis falhas anteriores para nao prender o usuario no CAPTCHA apos recuperar a senha
+        tentativasService.limpar(identificador);
+        tentativasService.limpar(usuario.getEmail());
+        pacientes.buscarPorUsuario(usuario.getId()).ifPresent(p -> tentativasService.limpar(p.getCpf()));
+
+        AuditoriaContexto.definirUsuario(usuario.getId());
     }
 
     @Transactional(readOnly = true)

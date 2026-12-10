@@ -20,6 +20,7 @@ import { AtendimentosPage } from './pages/recepcao/AtendimentosPage'
 import { PacientesPage } from './pages/recepcao/PacientesPage'
 import { SolicitacoesPage } from './pages/recepcao/SolicitacoesPage'
 import { TrocarSenhaPage } from './pages/TrocarSenhaPage'
+import { RecuperarSenhaPage } from './pages/RecuperarSenhaPage'
 
 /** So deixa passar quem entrou e ja trocou a senha temporaria. */
 function RotaAutenticada() {
@@ -68,6 +69,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/trocar-senha" element={<TrocarSenhaPage />} />
+      <Route path="/recuperar-senha" element={<RecuperarSenhaPage />} />
 
       <Route element={<RotaAutenticada />}>
         <Route element={<Layout />}>

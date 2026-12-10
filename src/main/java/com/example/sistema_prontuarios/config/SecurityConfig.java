@@ -39,7 +39,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable()) // API stateless com token Bearer: sem sessao/cookie, sem CSRF
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .requestMatchers(HttpMethod.POST, "/api/auth/login").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/esqueci-senha", "/api/auth/redefinir-senha").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/auth/captcha", "/api/auth/status-captcha").permitAll()
                 .requestMatchers("/error").permitAll()
                 .anyRequest().authenticated())

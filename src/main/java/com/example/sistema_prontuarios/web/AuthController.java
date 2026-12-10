@@ -1,10 +1,13 @@
 package com.example.sistema_prontuarios.web;
 
+import com.example.sistema_prontuarios.audit.Auditar;
 import com.example.sistema_prontuarios.security.CaptchaService;
 import com.example.sistema_prontuarios.service.AuthService;
 import com.example.sistema_prontuarios.web.dto.CaptchaDto;
+import com.example.sistema_prontuarios.web.dto.EsqueciSenhaRequest;
 import com.example.sistema_prontuarios.web.dto.LoginRequest;
 import com.example.sistema_prontuarios.web.dto.LoginResponse;
+import com.example.sistema_prontuarios.web.dto.RedefinirSenhaRequest;
 import com.example.sistema_prontuarios.web.dto.TrocarSenhaRequest;
 import com.example.sistema_prontuarios.web.dto.UsuarioLogadoDto;
 import jakarta.validation.Valid;
@@ -17,7 +20,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.example.sistema_prontuarios.audit.Auditar;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -36,6 +38,23 @@ public class AuthController {
     public LoginResponse login(@Valid @RequestBody LoginRequest requisicao) {
         return authService.login(requisicao.identificador(), requisicao.senha(),
                 requisicao.captchaId(), requisicao.captchaResposta());
+    }
+
+    /** Endpoint publico para solicitar codigo de recuperacao de senha. */
+    @Auditar(acao = "SOLICITAR_RECUPERACAO_SENHA", recurso = "USUARIO")
+    @PostMapping("/esqueci-senha")
+    public Map<String, String> esqueciSenha(@Valid @RequestBody EsqueciSenhaRequest requisicao) {
+        authService.solicitarRecuperacaoSenha(requisicao.identificador());
+        return Map.of("mensagem",
+                "Se houver uma conta ativa com esses dados, enviamos um código de 6 dígitos para o e-mail cadastrado.");
+    }
+
+    /** Endpoint publico para validar o codigo de 6 digitos e definir a nova senha. */
+    @Auditar(acao = "REDEFINIR_SENHA", recurso = "USUARIO")
+    @PostMapping("/redefinir-senha")
+    public Map<String, String> redefinirSenha(@Valid @RequestBody RedefinirSenhaRequest requisicao) {
+        authService.redefinirSenha(requisicao.identificador(), requisicao.codigo(), requisicao.novaSenha());
+        return Map.of("mensagem", "Senha redefinida com sucesso. Você já pode entrar com a nova senha.");
     }
 
     /** Endpoint público para obter um novo desafio de CAPTCHA. */
