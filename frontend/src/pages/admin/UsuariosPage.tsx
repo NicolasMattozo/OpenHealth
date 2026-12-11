@@ -6,7 +6,7 @@ import { useAvisos } from '../../components/Avisos'
 import { Botao } from '../../components/Botao'
 import { CabecalhoPagina } from '../../components/CabecalhoPagina'
 import { CaixaSenha } from '../../components/CaixaSenha'
-import { CampoCheck, CampoSelect, CampoTexto } from '../../components/Campos'
+import { CampoBuscaOpcao, CampoCheck, CampoSelect, CampoTexto } from '../../components/Campos'
 import { Confirmacao } from '../../components/Confirmacao'
 import { Icone } from '../../components/Icone'
 import { Modal } from '../../components/Modal'
@@ -16,6 +16,8 @@ import { Selo, SeloAtivo } from '../../components/Selo'
 import { ROTULO_PAPEL } from '../../utils/rotulos'
 import { useAsync } from '../../utils/useAsync'
 import { useEnvio } from '../../utils/useEnvio'
+import { encontrarEspecialidadeExata, filtrarEspecialidades, TODAS_ESPECIALIDADES } from '../../utils/especialidades'
+
 
 const PAPEIS: Papel[] = ['RECEPCIONISTA', 'MEDICO', 'ENFERMEIRO', 'ADMIN_INSTITUICAO']
 const UFS = ['AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS', 'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC', 'SP', 'SE', 'TO']
@@ -47,17 +49,22 @@ function UsuarioModal({ cnpj, existente, aoFechar, aoSalvar }: FormularioProps) 
   const alternar = (papel: Papel) =>
     setPapeis((atuais) => (atuais.includes(papel) ? atuais.filter((p) => p !== papel) : [...atuais, papel]))
 
-  const submeter = async (e: FormEvent) => {
+    const submeter = async (e: FormEvent) => {
     e.preventDefault()
     setErroLocal(null)
     if (papeis.length === 0) return setErroLocal('Escolha pelo menos um papel.')
     if (papeis.includes('MEDICO') && papeis.includes('ENFERMEIRO'))
       return setErroLocal('Escolha apenas um perfil profissional: médico ou enfermeiro.')
 
+    const especialidadeLimpa = especialidade.trim()
+    if (papeis.includes('MEDICO') && especialidadeLimpa && !TODAS_ESPECIALIDADES.has(especialidadeLimpa)) {
+      return setErroLocal('Escolha uma especialidade / área de atuação da lista oficial (ou deixe em branco).')
+    }
+
     const corpo = {
       papeis,
       departamentoId: departamentoId ? Number(departamentoId) : null,
-      ...(profissional ? { numeroConselho, ufConselho, especialidade } : {}),
+      ...(profissional ? { numeroConselho, ufConselho, especialidade: especialidadeLimpa } : {}),
     }
     const resultado = await enviar<UsuarioCriado | UsuarioInstituicao>(async () =>
       existente ? await usuarios.alterarPapeis(cnpj, existente.id, corpo) : await usuarios.cadastrar(cnpj, { nome, email, ...corpo }),
@@ -122,8 +129,18 @@ function UsuarioModal({ cnpj, existente, aoFechar, aoSalvar }: FormularioProps) 
                 ))}
               </CampoSelect>
               {papeis.includes('MEDICO') && (
-                <CampoTexto rotulo="Especialidade" value={especialidade} onChange={(e) => setEspecialidade(e.target.value)} larga />
-              )}
+             <CampoBuscaOpcao
+               rotulo="Especialidade / Área de atuação"
+               value={especialidade}
+               onChange={setEspecialidade}
+               filtrar={filtrarEspecialidades}
+               aoSair={encontrarEspecialidadeExata}
+               placeholder="Digite para buscar (ex.: Cardiologia, Pediátrica...)"
+               dica="Opcional. Se preencher, escolha uma das opções oficiais da lista."
+               erro={campos.especialidade}
+               larga
+             />
+           )}
             </>
           )}
         </div>

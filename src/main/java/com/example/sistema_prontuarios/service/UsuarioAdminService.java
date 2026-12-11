@@ -1,5 +1,6 @@
 package com.example.sistema_prontuarios.service;
 
+import com.example.sistema_prontuarios.util.EspecialidadesMedicas;
 import com.example.sistema_prontuarios.domain.Departamento;
 import com.example.sistema_prontuarios.domain.Instituicao;
 import com.example.sistema_prontuarios.domain.ProfissionalSaude;
@@ -288,7 +289,7 @@ public class UsuarioAdminService {
         return enfermeiro ? TipoProfissional.ENFERMEIRO : null;
     }
 
-    /** Cria o registro profissional se ainda nao existe (exige numero e UF do conselho). */
+        /** Cria o registro profissional se ainda nao existe (exige numero e UF do conselho). */
     private void garantirProfissional(Usuario usuario, TipoProfissional tipo,
                                       String numeroConselho, String ufConselho, String especialidade) {
         ProfissionalSaudeId id = new ProfissionalSaudeId(usuario.getId(), tipo);
@@ -300,12 +301,17 @@ public class UsuarioAdminService {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "Informe o número do conselho profissional e a UF (2 letras).");
         }
+        String especialidadeLimpa = especialidade == null || especialidade.isBlank() ? null : especialidade.trim();
+        if (tipo == TipoProfissional.MEDICO && !EspecialidadesMedicas.valida(especialidadeLimpa)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Especialidade / área de atuação inválida. Escolha uma das opções oficiais.");
+        }
         ProfissionalSaude profissional = new ProfissionalSaude();
         profissional.setId(id);
         profissional.setUsuario(usuario);
         profissional.setNumeroConselho(numeroConselho.trim());
         profissional.setUfConselho(ufConselho.trim().toUpperCase());
-        profissional.setEspecialidade(especialidade == null || especialidade.isBlank() ? null : especialidade.trim());
+        profissional.setEspecialidade(especialidadeLimpa);
         em.persist(profissional);
     }
 

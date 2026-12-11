@@ -1352,3 +1352,90 @@ textarea.entrada {
     width: 100%;
   }
 }
+/* ---------- autocomplete de especialidade ---------- */
+
+.campo-autocomplete {
+  position: relative;
+}
+
+.autocomplete-caixa {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.autocomplete-caixa .entrada {
+  padding-right: 2.1rem;
+}
+
+.autocomplete-limpar {
+  position: absolute;
+  right: 0.45rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--texto-suave);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.autocomplete-limpar:hover {
+  background: var(--cinza-claro);
+  color: var(--texto);
+}
+
+.autocomplete-lista {
+  margin-top: 0.35rem;
+  max-height: 220px;
+  overflow-y: auto;
+  background: var(--superficie);
+  border: 1px solid var(--borda);
+  border-radius: 10px;
+  box-shadow: var(--sombra);
+}
+
+.autocomplete-grupo {
+  position: sticky;
+  top: 0;
+  padding: 0.45rem 0.75rem 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--texto-suave);
+  background: var(--fundo);
+  border-bottom: 1px solid var(--borda);
+}
+
+.autocomplete-opcao {
+  display: block;
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--texto);
+  font: inherit;
+  font-size: 0.92rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.autocomplete-opcao:hover,
+.autocomplete-opcao.ativa {
+  background: var(--azul-claro);
+  color: var(--azul-escuro);
+}
+
+.autocomplete-opcao.selecionada {
+  font-weight: 600;
+}
+
+.autocomplete-vazio {
+  padding: 0.75rem;
+  font-size: 0.9rem;
+  color: var(--texto-suave);
+  text-align: center;
+}
