@@ -288,9 +288,11 @@ export function PacientesPage() {
                             <Botao variante="secundario" pequeno icone="chave" onClick={() => setAcao({ tipo: 'acesso', paciente: p })}>
                               Solicitar acesso
                             </Botao>
-                            <Botao variante="fantasma" pequeno icone="editar" onClick={() => setAcao({ tipo: 'contato', paciente: p })}>
-                              Contato
-                            </Botao>
+                            {!p.dadosProtegidos && (
+                              <Botao variante="fantasma" pequeno icone="editar" onClick={() => setAcao({ tipo: 'contato', paciente: p })}>
+                                Contato
+                              </Botao>
+                            )}
                           </td>
                         </tr>
                       ))}

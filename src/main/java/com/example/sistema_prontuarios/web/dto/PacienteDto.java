@@ -8,5 +8,6 @@ public record PacienteDto(
         String email,
         LocalDate dataNascimento,
         String telefone,
-        String endereco) {
+        String endereco,
+        boolean dadosProtegidos) {
 }

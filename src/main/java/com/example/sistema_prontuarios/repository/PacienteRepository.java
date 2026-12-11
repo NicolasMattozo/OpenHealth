@@ -19,20 +19,42 @@ public interface PacienteRepository extends JpaRepository<Paciente, String> {
          + "order by u.nome")
     List<Paciente> buscar(@Param("cpf") String cpf, @Param("nome") String nome, Pageable pageable);
 
-    /** Verifica se o paciente possui ao menos um atendimento na instituição informada. */
-    @Query("select case when count(a) > 0 then true else false end "
-         + "from Atendimento a "
-         + "where a.prontuario.cpfPaciente = :cpf "
-         + "and a.instituicao.cnpj = :cnpj")
+    /**
+     * Verifica se o paciente possui atendimento efetivo (nao cancelado)
+     * ou solicitacao de acesso APROVADA na instituicao informada.
+     * Se o paciente revogar o acesso e nunca tiver tido atendimento efetivo, retorna false.
+     */
+    @Query("select count(p) > 0 from Paciente p "
+         + "where p.cpf = :cpf and ("
+         + "  exists ("
+         + "    select 1 from Atendimento a "
+         + "    where a.prontuario.cpfPaciente = p.cpf "
+         + "    and a.instituicao.cnpj = :cnpj "
+         + "    and a.status <> com.example.sistema_prontuarios.domain.enums.StatusAtendimento.CANCELADO"
+         + "  ) or exists ("
+         + "    select 1 from SolicitacaoAcesso s "
+         + "    where s.paciente.cpf = p.cpf "
+         + "    and s.instituicao.cnpj = :cnpj "
+         + "    and s.status = com.example.sistema_prontuarios.domain.enums.StatusSolicitacao.APROVADA"
+         + "  )"
+         + ")")
     boolean possuiHistoricoNaInstituicao(@Param("cpf") String cpf, @Param("cnpj") String cnpj);
 
-    /** Busca por nome restrita aos pacientes que já têm atendimento na instituição. */
-        @Query("select p from Paciente p join p.usuario u "
+    /** Busca por nome restrita aos pacientes com atendimento efetivo ou acesso aprovado na instituicao. */
+    @Query("select p from Paciente p join p.usuario u "
          + "where lower(u.nome) like lower(concat('%', :nome, '%')) escape '!' "
-         + "and exists ("
-         + "  select 1 from Atendimento a "
-         + "  where a.prontuario.cpfPaciente = p.cpf "
-         + "  and a.instituicao.cnpj = :cnpj"
+         + "and ("
+         + "  exists ("
+         + "    select 1 from Atendimento a "
+         + "    where a.prontuario.cpfPaciente = p.cpf "
+         + "    and a.instituicao.cnpj = :cnpj "
+         + "    and a.status <> com.example.sistema_prontuarios.domain.enums.StatusAtendimento.CANCELADO"
+         + "  ) or exists ("
+         + "    select 1 from SolicitacaoAcesso s "
+         + "    where s.paciente.cpf = p.cpf "
+         + "    and s.instituicao.cnpj = :cnpj "
+         + "    and s.status = com.example.sistema_prontuarios.domain.enums.StatusSolicitacao.APROVADA"
+         + "  )"
          + ") "
          + "order by u.nome")
     List<Paciente> buscarPorNomeNaInstituicao(@Param("cnpj") String cnpj,

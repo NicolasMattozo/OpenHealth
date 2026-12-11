@@ -75,7 +75,7 @@ $tAdmin = $admin.token
 Chamar Post "/api/instituicoes" @{ nome = "Hospital A"; cnpj = $cnpjA; tipo = "Hospital" } $tAdmin | Out-Null
 Chamar Post "/api/instituicoes" @{ nome = "Clinica B"; cnpj = $cnpjB; tipo = "Clinica" } $tAdmin | Out-Null
 $tRecA = EntrarComo $cnpjA "Maria Recepcao" "recepcaoa$s@teste.com" @("RECEPCIONISTA") $tAdmin
-$tMedA = EntrarComo $cnpjA "Dr Carlos" "medicoa$s@teste.com" @("MEDICO") $tAdmin @{ numeroConselho = "11111"; ufConselho = "RS"; especialidade = "Clinica Geral" }
+$tMedA = EntrarComo $cnpjA "Dr Carlos" "medicoa$s@teste.com" @("MEDICO") $tAdmin @{ numeroConselho = "11111"; ufConselho = "RS"; especialidade = "Clínica Médica" }
 $tEnfA = EntrarComo $cnpjA "Enf Paula" "enfa$s@teste.com" @("ENFERMEIRO") $tAdmin @{ numeroConselho = "22222"; ufConselho = "RS" }
 $tRecB = EntrarComo $cnpjB "Joana Recepcao B" "recepcaob$s@teste.com" @("RECEPCIONISTA") $tAdmin
 $tMedB = EntrarComo $cnpjB "Dra Lucia" "medicob$s@teste.com" @("MEDICO") $tAdmin @{ numeroConselho = "33333"; ufConselho = "SC"; especialidade = "Cardiologia" }

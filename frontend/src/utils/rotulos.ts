@@ -32,6 +32,8 @@ export const ROTULO_RISCO: Record<ClassificacaoRisco, string> = {
 export const ROTULO_ACAO: Record<string, string> = {
   LOGIN: 'Login',
   TROCAR_SENHA: 'Troca de senha',
+  SOLICITAR_RECUPERACAO_SENHA: 'Solicitação de recuperação de senha',
+  REDEFINIR_SENHA: 'Redefinição de senha',
   CADASTRAR_INSTITUICAO: 'Cadastro de instituição',
   INATIVAR_INSTITUICAO: 'Inativação de instituição',
   REATIVAR_INSTITUICAO: 'Reativação de instituição',
@@ -49,6 +51,7 @@ export const ROTULO_ACAO: Record<string, string> = {
   ABRIR_ATENDIMENTO: 'Abertura de atendimento',
   INICIAR_ATENDIMENTO: 'Início de atendimento',
   FINALIZAR_ATENDIMENTO: 'Fim de atendimento',
+  CANCELAR_ATENDIMENTO: 'Cancelamento de atendimento',
   SOLICITAR_ACESSO: 'Solicitação de acesso',
   APROVAR_ACESSO: 'Aprovação de acesso',
   NEGAR_ACESSO: 'Negação de acesso',

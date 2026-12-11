@@ -60,7 +60,7 @@ $dep | Out-Host
 Passo "5. Cadastrar medico (senha temporaria aparece uma unica vez) e um admin da instituicao"
 $medico = Chamar Post "/api/instituicoes/$cnpjA/usuarios" @{
     nome = "Dr Joao"; email = "joao@teste.com"; papeis = @("MEDICO"); departamentoId = $dep.id
-    numeroConselho = "12345"; ufConselho = "RS"; especialidade = "Clinica Geral" } $tAdmin
+    numeroConselho = "12345"; ufConselho = "RS"; especialidade = "Clínica Médica" } $tAdmin
 $medico | ConvertTo-Json -Depth 5 | Out-Host
 $adminInst = Chamar Post "/api/instituicoes/$cnpjA/usuarios" @{
     nome = "Rita Admin"; email = "rita@teste.com"; papeis = @("ADMIN_INSTITUICAO") } $tAdmin

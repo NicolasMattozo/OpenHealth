@@ -74,6 +74,7 @@ export interface Paciente {
   dataNascimento: string
   telefone: string | null
   endereco: string | null
+  dadosProtegidos: boolean
 }
 
 export interface PacienteCriado {

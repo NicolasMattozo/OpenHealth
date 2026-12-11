@@ -1,5 +1,6 @@
 package com.example.sistema_prontuarios.service;
 
+import com.example.sistema_prontuarios.audit.AuditoriaContexto;
 import com.example.sistema_prontuarios.domain.Paciente;
 import com.example.sistema_prontuarios.domain.Usuario;
 import com.example.sistema_prontuarios.domain.enums.Papel;
@@ -21,7 +22,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
-import com.example.sistema_prontuarios.audit.AuditoriaContexto;
 
 /**
  * Casos de uso 2 e 3: cadastrar e consultar o cadastro do paciente (somente dados nao clinicos).
@@ -53,7 +53,8 @@ public class PacienteService {
 
     @Transactional
     public PacienteCriadoDto cadastrar(String cnpjParam, PacienteRequest requisicao, Long solicitante) {
-        permissao.exigirPapel(solicitante, Cnpj.normalizar(cnpjParam), Papel.RECEPCIONISTA);
+        String cnpj = Cnpj.normalizar(cnpjParam);
+        permissao.exigirPapel(solicitante, cnpj, Papel.RECEPCIONISTA);
 
         String cpf = Cpf.normalizar(requisicao.cpf());
         AuditoriaContexto.adicionar("cpf", cpf);
@@ -62,7 +63,7 @@ public class PacienteService {
         }
         var existente = pacientes.findById(cpf);
         if (existente.isPresent()) {
-            throw new PacienteJaCadastradoException(paraDto(existente.get()));
+            throw new PacienteJaCadastradoException(dtoParaInstituicao(existente.get(), cnpj));
         }
         String email = requisicao.email().trim();
         if (usuarios.buscarPorEmail(email).isPresent()) {
@@ -89,7 +90,7 @@ public class PacienteService {
     }
 
     /**
-     * Busca por CPF completo (rede inteira, com dados mascarados se não houver histórico)
+     * Busca por CPF completo (rede inteira, com dados mascarados se não houver vínculo ativo)
      * ou por parte do nome (mínimo 3 letras, restrita aos pacientes da instituição).
      */
     @Transactional(readOnly = true)
@@ -107,14 +108,10 @@ public class PacienteService {
         boolean pareceCpf = texto.matches("[0-9.\\-\\s]+") && digitos.length() == 11;
 
         if (pareceCpf) {
-            // Busca segura direto pela chave primária (CPF)
             return pacientes.findById(digitos).stream()
-                    .map(p -> pacientes.possuiHistoricoNaInstituicao(p.getCpf(), cnpj)
-                            ? paraDto(p)
-                            : paraDtoMascarado(p))
+                    .map(p -> dtoParaInstituicao(p, cnpj))
                     .toList();
         } else {
-            // Busca por nome apenas de quem já tem atendimento nesta instituição
             return pacientes.buscarPorNomeNaInstituicao(cnpj, escaparLike(texto), PageRequest.of(0, 20)).stream()
                     .map(PacienteService::paraDto)
                     .toList();
@@ -123,11 +120,12 @@ public class PacienteService {
 
     @Transactional(readOnly = true)
     public PacienteDto consultar(String cnpjParam, String cpfParam, Long solicitante) {
-        permissao.exigirPapel(solicitante, Cnpj.normalizar(cnpjParam), Papel.RECEPCIONISTA);
-        return paraDto(carregar(cpfParam));
+        String cnpj = Cnpj.normalizar(cnpjParam);
+        permissao.exigirPapel(solicitante, cnpj, Papel.RECEPCIONISTA);
+        return dtoParaInstituicao(carregar(cpfParam), cnpj);
     }
 
-        @Transactional
+    @Transactional
     public PacienteDto atualizarContato(String cnpjParam, String cpfParam,
                                         PacienteAtualizacaoRequest requisicao, Long solicitante) {
         String cnpj = Cnpj.normalizar(cnpjParam);
@@ -136,13 +134,19 @@ public class PacienteService {
         String cpf = Cpf.normalizar(cpfParam);
         if (!pacientes.possuiHistoricoNaInstituicao(cpf, cnpj)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "Não é permitido alterar dados de paciente sem histórico de atendimento nesta instituição.");
+                    "Não é permitido alterar dados de paciente sem histórico de atendimento ou autorização ativa nesta instituição.");
         }
 
         Paciente paciente = carregar(cpf);
         paciente.setTelefone(vazioParaNulo(requisicao.telefone()));
         paciente.setEndereco(vazioParaNulo(requisicao.endereco()));
         return paraDto(paciente);
+    }
+
+    private PacienteDto dtoParaInstituicao(Paciente p, String cnpj) {
+        return pacientes.possuiHistoricoNaInstituicao(p.getCpf(), cnpj)
+                ? paraDto(p)
+                : paraDtoMascarado(p);
     }
 
     private Paciente carregar(String cpfParam) {
@@ -170,7 +174,7 @@ public class PacienteService {
     static PacienteDto paraDto(Paciente p) {
         Usuario u = p.getUsuario();
         return new PacienteDto(p.getCpf(), u.getNome(), u.getEmail(), p.getDataNascimento(),
-                p.getTelefone(), p.getEndereco());
+                p.getTelefone(), p.getEndereco(), false);
     }
 
     static PacienteDto paraDtoMascarado(Paciente p) {
@@ -181,7 +185,8 @@ public class PacienteService {
                 mascararEmail(u.getEmail()),
                 p.getDataNascimento(),
                 mascararTelefone(p.getTelefone()),
-                p.getEndereco() != null ? "[Endereço protegido]" : null
+                p.getEndereco() != null ? "[Endereço protegido]" : null,
+                true
         );
     }
 
